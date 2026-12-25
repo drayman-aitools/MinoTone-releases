@@ -1,0 +1,40 @@
+name: Publish Mino Tone release
+
+# The private MinoTone repo builds the signed APK and pushes it here together with
+# version.txt. This workflow turns that push into a Release with the APK attached.
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "Mino Tone.apk"
+      - "version.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '[:space:]' < version.txt)"
+          if [ -z "$VERSION" ]; then
+            echo "version.txt is empty" >&2
+            exit 1
+          fi
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "Mino Tone.apk" --clobber
+          else
+            gh release create "$TAG" "Mino Tone.apk" \
+              --title "Mino Tone $VERSION" \
+              --notes "Mino Tone $VERSION — signed release APK. Install it over the previous version; your data stays."
+          fi
